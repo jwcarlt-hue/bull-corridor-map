@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Bull Corridor Map (Leaflet)</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <style>
+    html, body, #map { height: 100%; margin: 0; }
+    .control-panel {
+      position: absolute; top: 10px; right: 10px; z-index: 1000;
+      background: rgba(255,255,255,0.95); padding: 10px; border-radius: 8px;
+      box-shadow: 0 1px 6px rgba(0,0,0,0.2); max-width: 320px; font: 14px/1.2 sans-serif;
+    }
+    .legend { background: white; padding: 6px 8px; font: 12px/1.2 sans-serif; border-radius: 4px; }
+    .legend i { width: 12px; height: 12px; float: left; margin-right: 6px; opacity: 0.8; }
+    .search-box input { width: 100%; padding: 6px; }
+    .pill { display:inline-block; padding:2px 6px; border-radius:10px; background:#eee; margin-right:4px; }
+  </style>
+</head>
+<body>
+<div id="map"></div>
+<div class="control-panel">
+  <div class="search-box">
+    <input id="search" type="text" placeholder="Search sites... (name or locale)"/>
+  </div>
+  <hr/>
+  <div><strong>Filter by role</strong></div>
+  <label><input type="checkbox" class="role" value="Window" checked/> Window</label>
+  <label><input type="checkbox" class="role" value="Threshold" checked/> Threshold</label>
+  <label><input type="checkbox" class="role" value="Cella" checked/> Cella</label>
+  <hr/>
+  <div><strong>Filter by segment</strong></div>
+  <div id="segment-filters"></div>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const map = L.map('map').setView([39.5, 20], 5);
+
+const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19,
+  attribution: '&copy; OpenStreetMap contributors'
+}).addTo(map);
+
+// TODO: Replace with the official AWMC/CAWM XYZ tile URL once available
+const cawm = L.tileLayer('https://REPLACE_WITH_CAWM_XYZ/{z}/{x}/{y}.png', {
+  maxZoom: 18,
+  attribution: '&copy; AWMC / CAWM'
+});
+
+L.control.layers({"OpenStreetMap": osm, "Ancient (CAWM)": cawm}, null, {collapsed: true}).addTo(map);
+
+const segColors = {
+  "Dalmatia / Liburnia": '#d73027',
+  "Danubian / Poetovio": '#4575b4',
+  "Gaul / Loire (western branch)": '#1a9850'
+};
+
+function colorForSegment(seg) {
+  return segColors[seg] || '#1f78b4';
+}
+
+let allFeatures = [];
+let layerGroup = L.layerGroup().addTo(map);
+
+function markerForFeature(f) {
+  const p = f.properties || {}, g = f.geometry || {};
+  const coords = g.coordinates;
+  const color = colorForSegment(p.segment || "");
+  const marker = L.circleMarker([coords[1], coords[0]], {
+    radius: 7, color: color, fillColor: color, fillOpacity: 0.8, weight: 2
+  });
+  const roles = (p.node_roles || "").split(";").filter(Boolean);
+  const pills = roles.map(r => `<span class="pill">${r}</span>`).join(" ");
+  const html = `
+    <div><strong>${p.site_name || "Unnamed Site"}</strong></div>
+    <div>${p.modern_locale || ""}</div>
+    <div>Segment: <em>${p.segment || "-"}</em></div>
+    <div>Tier: ${p.tier || "-"}</div>
+    <div>Roles: ${p.node_roles || "-"}</div>
+    <div>Dates: ${p.date_range || "-"}</div>
+    <div>AWMC: ${p.awmc_label || "-"} ${p.awmc_layer ? "(" + p.awmc_layer + ")" : ""}</div>
+    <div>Refs: ${p.key_refs || "-"}</div>
+    <div>Notes: ${p.notes || "-"}</div>
+    <div style="margin-top:4px;">${pills}</div>
+  `;
+  marker.bindPopup(html);
+  return marker;
+}
+
+function render() {
+  layerGroup.clearLayers();
+  const q = document.getElementById('search').value.toLowerCase();
+  const roleChecks = Array.from(document.querySelectorAll('.role')).filter(cb => cb.checked).map(cb => cb.value);
+  const segChecks = Array.from(document.querySelectorAll('.seg')).filter(cb => cb.checked).map(cb => cb.value);
+  const filtered = allFeatures.filter(f => {
+    const p = f.properties || {};
+    const hay = ((p.site_name||"") + " " + (p.modern_locale||"")).toLowerCase();
+    if (q && !hay.includes(q)) return false;
+    const roles = (p.node_roles || "").split(";").filter(Boolean);
+    if (roleChecks.length && roles.length) {
+      if (!roles.some(r => roleChecks.includes(r))) return false;
+    } else if (roleChecks.length && !roles.length) {
+      return false;
+    }
+    const seg = p.segment || "";
+    if (segChecks.length && !segChecks.includes(seg)) return false;
+    return true;
+  });
+  filtered.forEach(f => markerForFeature(f).addTo(layerGroup));
+  if (filtered.length) {
+    const latlngs = filtered.map(f => [f.geometry.coordinates[1], f.geometry.coordinates[0]]);
+    map.fitBounds(latlngs, {padding:[30,30]});
+  }
+}
+
+fetch('data/bull_corridor_master_registry.geojson').then(r => r.json()).then(fc => {
+  allFeatures = fc.features || [];
+  const segSet = Array.from(new Set(allFeatures.map(f => (f.properties||{}).segment || ""))).filter(Boolean).sort();
+  const segDiv = document.getElementById('segment-filters');
+  segDiv.innerHTML = segSet.map(s => `
+    <label><input type="checkbox" class="seg" value="${s}" checked/> ${s}</label>
+  `).join("<br/>");
+  document.querySelectorAll('.role, .seg').forEach(cb => cb.addEventListener('change', render));
+  document.getElementById('search').addEventListener('input', render);
+  render();
+});
+</script>
+</body>
+</html>

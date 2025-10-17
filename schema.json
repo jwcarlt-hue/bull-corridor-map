@@ -1,0 +1,88 @@
+{
+  "description": "Canonical field schema for Bull Corridor Master Registry",
+  "fields": [
+    {
+      "name": "id",
+      "type": "string",
+      "notes": "stable slug id (unique)"
+    },
+    {
+      "name": "site_name",
+      "type": "string"
+    },
+    {
+      "name": "modern_locale",
+      "type": "string"
+    },
+    {
+      "name": "segment",
+      "type": "string",
+      "notes": "Corridor branch/region label"
+    },
+    {
+      "name": "tier",
+      "type": "string",
+      "notes": "3/4-level strength; if used"
+    },
+    {
+      "name": "node_roles",
+      "type": "string",
+      "notes": "Window;Threshold;Cella (semicolon-separated)"
+    },
+    {
+      "name": "function_tags",
+      "type": "string"
+    },
+    {
+      "name": "date_range",
+      "type": "string"
+    },
+    {
+      "name": "coord_confidence",
+      "type": "string",
+      "notes": "unspecified/uncertain/etc."
+    },
+    {
+      "name": "awmc_layer",
+      "type": "string"
+    },
+    {
+      "name": "awmc_label",
+      "type": "string"
+    },
+    {
+      "name": "notes",
+      "type": "string"
+    },
+    {
+      "name": "key_refs",
+      "type": "string",
+      "notes": "Chicago NB short refs"
+    },
+    {
+      "name": "diaspora_vector",
+      "type": "string"
+    },
+    {
+      "name": "format_bundle",
+      "type": "string"
+    },
+    {
+      "name": "marker_shape",
+      "type": "string"
+    },
+    {
+      "name": "marker_color",
+      "type": "string"
+    },
+    {
+      "name": "marker_icon",
+      "type": "string"
+    },
+    {
+      "name": "last_update_utc",
+      "type": "string",
+      "format": "date-time"
+    }
+  ]
+}
